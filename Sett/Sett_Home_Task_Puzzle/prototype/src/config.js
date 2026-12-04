@@ -1,6 +1,21 @@
 // All gameplay tuning lives here. Change numbers, rebuild, play.
 // Board coordinates: col 0 = left, row 0 = top.
 
+import pebbleUrl from './Assets/Pebble.png?url';
+import stoneUrl from './Assets/Stone.png?url';
+import brickUrl from './Assets/Brick.png?url';
+import brick_StackUrl from './Assets/Brick_Stack.png?url';
+import stone_BlockUrl from './Assets/Stone_Block.png?url';
+import twigUrl from './Assets/Twig.png?url';
+import stickUrl from './Assets/Stick.png?url';
+import logUrl from './Assets/Log.png?url';
+import firewoodUrl from './Assets/Firewood.png?url';
+import wood_CrateUrl from './Assets/Wood_Crate.png?url';
+import threadUrl from './Assets/Thread.png?url';
+import fabricUrl from './Assets/Fabric.png?url';
+import pillowUrl from './Assets/Pillow.png?url';
+import curtainUrl from './Assets/Curtain.png?url';
+import QuiltUrl from './Assets/Quilt.png?url';
 export const CONFIG = {
   // --- Store / CTA -------------------------------------------------------
 
@@ -16,31 +31,31 @@ export const CONFIG = {
     wood: {
       shape: 'box',
       tiers: [
-        { name: 'Twig', color: 0xd9b38c },
-        { name: 'Stick', color: 0xc08a55 },
-        { name: 'Log', color: 0x9a5f2c },
-        { name: 'Firewood', color: 0x74401a },
-        { name: 'Wood Crate', color: 0x4f2a0e },
+        { name: 'Twig', color: 0xd9b38c, imageUrl: twigUrl},
+        { name: 'Stick', color: 0xc08a55, imageUrl: stickUrl},
+        { name: 'Log', color: 0x9a5f2c, imageUrl: logUrl },
+        { name: 'Firewood', color: 0x74401a, imageUrl: firewoodUrl},
+        { name: 'Wood Crate', color: 0x4f2a0e, imageUrl: wood_CrateUrl},
       ],
     },
     brick: {
       shape: 'cylinder',
       tiers: [
-        { name: 'Pebble', color: 0xbfc4c9 },
-        { name: 'Stone', color: 0x939aa3 },
-        { name: 'Brick', color: 0xc0553a },
-        { name: 'Brick Stack', color: 0x9b3624 },
-        { name: 'Stone Block', color: 0x5d2216 },
+        { name: 'Pebble', color: 0xbfc4c9, imageUrl: pebbleUrl},
+        { name: 'Stone', color: 0x939aa3, imageUrl: stoneUrl},
+        { name: 'Brick', color: 0xc0553a, imageUrl: brickUrl},
+        { name: 'Brick Stack', color: 0x9b3624, imageUrl: brick_StackUrl},
+        { name: 'Stone Block', color: 0x5d2216, imageUrl: stone_BlockUrl},
       ],
     },
     cloth: {
       shape: 'sphere',
       tiers: [
-        { name: 'Thread', color: 0xf6c7d8 },
-        { name: 'Fabric', color: 0xee93b6 },
-        { name: 'Pillow', color: 0xd9608f },
-        { name: 'Curtain', color: 0xa93a6c },
-        { name: 'Quilt', color: 0x6e1f48 },
+        { name: 'Thread', color: 0xf6c7d8, imageUrl: threadUrl},
+        { name: 'Fabric', color: 0xee93b6, imageUrl: fabricUrl},
+        { name: 'Pillow', color: 0xd9608f, imageUrl: pillowUrl},
+        { name: 'Curtain', color: 0xa93a6c, imageUrl: curtainUrl},
+        { name: 'Quilt', color: 0x6e1f48, imageUrl: QuiltUrl},
       ],
     },
   },

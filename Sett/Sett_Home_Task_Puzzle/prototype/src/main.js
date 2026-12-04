@@ -5,6 +5,7 @@ import './style.css';
 import {
   WebGLRenderer, Scene, OrthographicCamera, Mesh, Group, BoxGeometry, CylinderGeometry, SphereGeometry,
   PlaneGeometry, ConeGeometry, MeshLambertMaterial, MeshBasicMaterial, AmbientLight, DirectionalLight,
+  TextureLoader, SRGBColorSpace,
 } from 'three';
 import { CONFIG } from './config.js';
 import { Room } from './room.js';
@@ -34,6 +35,9 @@ const GEO = {
   sphere: new SphereGeometry(0.95, 20, 14),
 };
 const planeGeo = new PlaneGeometry(1, 1);
+const itemImageGeo = new PlaneGeometry(2, 2);
+const textureLoader = new TextureLoader();
+const itemImageMaterials = new Map();
 const coneGeo = new ConeGeometry(0.8, 1.4, 4);
 const matCache = new Map();
 const lam = (c) => {
@@ -80,11 +84,25 @@ scene.add(ordersGroup);
 let L = null; // layout
 
 // ---------------------------------------------------------------- items
-function makeItem(chain, tier) {
+function makeItemMesh(chain, tier) {
   const def = CONFIG.chains[chain];
-  const mesh = new Mesh(GEO[def.shape], lam(def.tiers[tier - 1].color));
+  const { color, imageUrl } = def.tiers[tier - 1];
+  if (imageUrl) {
+    if (!itemImageMaterials.has(imageUrl)) {
+      const texture = textureLoader.load(imageUrl);
+      texture.colorSpace = SRGBColorSpace;
+      itemImageMaterials.set(imageUrl, new MeshBasicMaterial({ map: texture, transparent: true }));
+    }
+    return new Mesh(itemImageGeo, itemImageMaterials.get(imageUrl));
+  }
+  const mesh = new Mesh(GEO[def.shape], lam(color));
   if (def.shape === 'box') mesh.rotation.set(0.5, 0.6, 0);
   if (def.shape === 'cylinder') mesh.rotation.set(0.55, 0, 0);
+  return mesh;
+}
+
+function makeItem(chain, tier) {
+  const mesh = makeItemMesh(chain, tier);
   itemsGroup.add(mesh);
   return { chain, tier, mesh, c: -1, r: -1, pop: 0 };
 }
@@ -239,10 +257,7 @@ function rebuildOrderCards() {
     const stripe = new Mesh(planeGeo, new MeshBasicMaterial({ color: CONFIG.characters[o.def.who].color }));
     stripe.position.set(x + 3, -(y + ch / 2), 1);
     stripe.scale.set(6, ch, 1);
-    const def = CONFIG.chains[o.def.chain];
-    const icon = new Mesh(GEO[def.shape], lam(def.tiers[o.def.tier - 1].color));
-    if (def.shape === 'box') icon.rotation.set(0.5, 0.6, 0);
-    if (def.shape === 'cylinder') icon.rotation.set(0.55, 0, 0);
+    const icon = makeItemMesh(o.def.chain, o.def.tier);
     setMeshAt(icon, x + ch * 0.45, y + ch / 2, 30, Math.min(ch * 0.26, L.cell * 0.4));
     ordersGroup.add(bg, stripe, icon);
     o.bg = bg;
