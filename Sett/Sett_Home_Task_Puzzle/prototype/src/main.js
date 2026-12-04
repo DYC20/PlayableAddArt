@@ -1,4 +1,4 @@
-// Merge-2 playable prototype (primitives only).
+// Merge-2 playable prototype.
 // Loop: tap generators -> drag equal items together to merge -> serve character orders
 // -> each order restores one spot of the room -> room restored -> end card + CTA.
 import './style.css';
@@ -379,6 +379,7 @@ function endCard(won) {
   if (S.ended) return;
   S.ended = true;
   ui.hand(null);
+  if (won) room.finish();
   ui.showEnd(won);
 }
 function checkStuck(dt) {
@@ -478,7 +479,7 @@ function layout() {
     bx: area.x + (area.w - cell * cols) / 2,
     by: area.y + (area.h - cell * rows) / 2,
   };
-  room.layout(sceneR);
+  room.layout(sceneR, W, H);
 
   // board planes
   boardGroup.clear();

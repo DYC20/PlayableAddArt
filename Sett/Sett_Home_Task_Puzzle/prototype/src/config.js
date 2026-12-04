@@ -61,7 +61,7 @@ export const CONFIG = {
   },
 
   // Item size on the board: radius = cell * (sizeBase + sizePerTier * tier)
-  itemSize: { base: 0.2, perTier: 0.045 },
+  itemSize: { base: 0.5, perTier: 0 },
 
   // --- Generators ---------------------------------------------------------
   // Tap a generator: spends energy, drops a tier-1 item next to it.

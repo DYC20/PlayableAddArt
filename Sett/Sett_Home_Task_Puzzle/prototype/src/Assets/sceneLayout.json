@@ -1,0 +1,9 @@
+﻿{
+  "reference": { "width": 1920, "height": 1080 },
+  "sprites": {
+    "Fire.png": { "x": 116, "y": 288, "width": 586, "height": 694 },
+    "Bed.png": { "x": 883, "y": 310, "width": 1037, "height": 704 },
+    "Wall.png": { "x": 453, "y": 18, "width": 469, "height": 594 },
+    "Window_Curtain.png": { "x": 46, "y": 34, "width": 1864, "height": 1046 }
+  }
+}

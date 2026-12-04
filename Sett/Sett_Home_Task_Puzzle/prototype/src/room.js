@@ -1,231 +1,197 @@
-// The room to restore (the "goal beyond the board") + the two characters.
-// Everything is primitives inside a rectangle given by layout().
 import {
-  Group, Mesh, BoxGeometry, PlaneGeometry, SphereGeometry, CapsuleGeometry, TorusGeometry,
-  MeshLambertMaterial, MeshBasicMaterial, Color,
+  Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, TorusGeometry,
 } from 'three';
 import { CONFIG } from './config.js';
+import sceneLayout from './Assets/sceneLayout.json';
+import coldScene from './Assets/Cold_Scene.png?url';
+import warmScene from './Assets/Warm_Scene.png?url';
+import coldMom from './Assets/Char_Cold.png?url';
+import warmMom from './Assets/Char_Warm.png?url';
+import fire from './Assets/Fire.png?url';
+import bed from './Assets/Bed.png?url';
+import wall from './Assets/Wall.png?url';
+import curtain from './Assets/Window_Curtain.png?url';
 
-const COLD = new Color(0x6b7b8c);
-const WARM = new Color(0xf1d9b5);
-const FLOOR_COLD = new Color(0x4d5866);
-const FLOOR_WARM = new Color(0xb98a5e);
-
-const box = new BoxGeometry(1, 1, 1);
 const plane = new PlaneGeometry(1, 1);
-const sphere = new SphereGeometry(0.5, 16, 12);
-const capsule = new CapsuleGeometry(0.5, 1, 4, 12);
-const ring = new TorusGeometry(0.5, 0.08, 8, 32);
+const loader = new TextureLoader();
 
-const lam = (c) => new MeshLambertMaterial({ color: c });
-const basic = (c, o = 1) => new MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o });
+function loadTexture(url) {
+  const texture = loader.load(url);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
 
-// Spot positions in room-normalised units (u: 0..1 left->right, v: 0..1 top->bottom).
+function sprite(map) {
+  return new Mesh(plane, new MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+}
+
+const { width: referenceWidth, height: referenceHeight } = sceneLayout.reference;
+const fireBounds = sceneLayout.sprites['Fire.png'];
+
+// Positions are normalized to the scene artwork. Widths and heights include the PNG padding.
 const SPOTS = {
-  fireplace: { u: 0.12, v: 0.56, w: 0.18, h: 0.5 },
-  wall: { u: 0.3, v: 0.24, w: 0.13, h: 0.2 },
-  window: { u: 0.8, v: 0.32, w: 0.22, h: 0.28 },
-  bed: { u: 0.76, v: 0.8, w: 0.32, h: 0.2 },
+  fireplace: {
+    url: fire,
+    u: (fireBounds.x + fireBounds.width / 2) / referenceWidth,
+    v: (fireBounds.y + fireBounds.height / 2) / referenceHeight,
+    w: fireBounds.width / referenceWidth,
+    h: fireBounds.height / referenceHeight,
+  },
+  bed: { url: bed, u: 0.77, v: 0.59, w: 0.46, h: 0.39 },
+  wall: { url: wall, u: 0.35, v: 0.2, w: 0.19, h: 0.43 },
+  window: { url: curtain, u: 0.71, v: 0.25, w: 0.26, h: 0.5 },
+};
+
+const CHAR_POS = {
+  mom: { u: 0.48, v: 0.95 },
+  girl: { u: 0.54, v: 0.88 },
 };
 
 export class Room {
   constructor(scene) {
     this.group = new Group();
     scene.add(this.group);
-    this.rect = { x: 0, y: 0, w: 100, h: 100 };
-    this.progress = 0; // 0..1 warmth
+    this.progress = 0;
+    this.targetProgress = 0;
     this.time = 0;
 
-    this.wallMat = basic(COLD.getHex());
-    this.floorMat = basic(FLOOR_COLD.getHex());
-    this.wall = new Mesh(plane, this.wallMat);
-    this.floor = new Mesh(plane, this.floorMat);
-    this.group.add(this.wall, this.floor);
+    this.backgroundTextures = [coldScene, warmScene].map(loadTexture);
+    this.background = new Mesh(plane, new MeshBasicMaterial({ map: this.backgroundTextures[0] }));
+    this.group.add(this.background);
 
     this.spots = {};
-    this.spots.fireplace = this.makeSpot(
-      [[box, lam(0x555b63), [0, 0, 0], [1, 1, 0.4], 0.12]],
-      [
-        [box, lam(0xb0553c), [0, 0, 0], [1, 1, 0.4], 0],
-        [box, lam(0x2a1a14), [0, 0.2, 0.25], [0.6, 0.4, 0.1], 0],
-        [sphere, basic(0xffa733), [0, 0.22, 0.35], [0.35, 0.3, 0.3], 0, 'fire'],
-      ],
-    );
-    this.spots.wall = this.makeSpot(
-      [[plane, basic(0x23262b), [0, 0, 0.01], [1, 1, 1], 0]],
-      [[box, lam(0xc87a5a), [0, 0, 0], [1, 1, 0.1], 0]],
-    );
-    this.spots.window = this.makeSpot(
-      [[box, lam(0x3e3f44), [0, 0, 0], [1, 1, 0.1], -0.18]],
-      [
-        [box, lam(0x8a5a33), [0, 0, 0], [1, 1, 0.1], 0],
-        [plane, basic(0xbfe6ff), [0, 0, 0.08], [0.8, 0.8, 1], 0],
-        [box, lam(0xa93a6c), [-0.42, 0, 0.12], [0.16, 1.05, 0.05], 0],
-        [box, lam(0xa93a6c), [0.42, 0, 0.12], [0.16, 1.05, 0.05], 0],
-      ],
-    );
-    this.spots.bed = this.makeSpot(
-      [[box, lam(0x5a5e66), [0, 0.15, 0], [1, 0.6, 0.4], 0.15]],
-      [
-        [box, lam(0x8a5a33), [0, 0.1, 0], [1, 0.7, 0.4], 0],
-        [box, lam(0xee93b6), [0.05, -0.15, 0.22], [0.9, 0.2, 0.1], 0],
-        [box, lam(0xffffff), [-0.32, -0.3, 0.25], [0.25, 0.18, 0.1], 0],
-      ],
-    );
+    for (const [id, { url }] of Object.entries(SPOTS)) {
+      const map = loadTexture(url);
+      if (id === 'window') {
+        // The source also contains the floor and part of the character artwork.
+        map.offset.set(0.58, 0.5);
+        map.repeat.set(0.26, 0.5);
+      }
+      const root = new Group();
+      const image = sprite(map);
+      root.add(image);
+      root.visible = false;
+      this.group.add(root);
+      this.spots[id] = { root, image, pop: 0 };
+    }
 
-    // goal marker over the next spot to restore
-    this.marker = new Mesh(ring, basic(0xffe14d));
+    this.marker = new Mesh(new TorusGeometry(0.5, 0.08, 8, 32), new MeshBasicMaterial({ color: 0xffe14d }));
+    this.marker.visible = false;
     this.group.add(this.marker);
     this.markerSpot = null;
 
-    // characters
-    this.chars = {};
-    for (const [id, def] of Object.entries(CONFIG.characters)) {
-      const g = new Group();
-      const body = new Mesh(capsule, lam(def.color));
-      const head = new Mesh(sphere, lam(0xf2c9a0));
-      g.add(body, head);
-      g.userData = { def, body, head, jump: 0 };
-      this.chars[id] = g;
-      this.group.add(g);
-    }
-    this.charPos = { mom: { u: 0.43, v: 0.74 }, girl: { u: 0.57, v: 0.8 } };
+    this.momTextures = [coldMom, warmMom].map(loadTexture);
+    this.mom = sprite(this.momTextures[0]);
+    this.group.add(this.mom);
+    // Lily keeps her speech anchor and animation state without a separate sprite.
+    this.chars = { mom: { jump: 0 }, girl: { jump: 0 } };
+    this.warm = false;
 
-    // snow
-    this.snow = [];
-    const snowMat = basic(0xffffff, 0.85);
-    for (let i = 0; i < 36; i++) {
-      const m = new Mesh(plane, snowMat);
-      m.userData = { u: Math.random(), v: Math.random(), s: 0.4 + Math.random() * 0.6 };
-      this.snow.push(m);
-      this.group.add(m);
-    }
-    this.snowMat = snowMat;
+    this.snowMat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.85 });
+    this.snow = Array.from({ length: 36 }, () => {
+      const flake = new Mesh(plane, this.snowMat);
+      this.group.add(flake);
+      return { flake, u: Math.random(), v: Math.random(), s: 0.4 + Math.random() * 0.6 };
+    });
   }
 
-  makeSpot(brokenParts, fixedParts) {
-    const root = new Group();
-    const broken = new Group();
-    const fixed = new Group();
-    const build = (parts, g) => {
-      for (const [geo, mat, p, s, rz, tag] of parts) {
-        const m = new Mesh(geo, mat);
-        m.position.set(...p);
-        m.scale.set(...s);
-        m.rotation.z = rz;
-        if (tag) m.userData.tag = tag;
-        g.add(m);
-      }
-    };
-    build(brokenParts, broken);
-    build(fixedParts, fixed);
-    fixed.visible = false;
-    root.add(broken, fixed);
-    root.userData = { broken, fixed, restored: false, pop: 0 };
-    this.group.add(root);
-    return root;
-  }
+  layout(rect, canvasWidth, canvasHeight) {
+    const w = Math.min(rect.w, rect.h * 16 / 9);
+    const h = w * 9 / 16;
+    const x = rect.x + (rect.w - w) / 2;
+    const y = rect.y + (rect.h - h) / 2;
+    this.rect = { x, y, w, h };
 
-  layout(rect) {
-    this.rect = rect;
-    const { x, y, w, h } = rect;
-    this.wall.position.set(x + w / 2, -(y + h * 0.35), -50);
-    this.wall.scale.set(w, h * 0.7, 1);
-    this.floor.position.set(x + w / 2, -(y + h * 0.85), -49);
-    this.floor.scale.set(w, h * 0.3, 1);
-    const unit = Math.min(w, h * 1.4);
-    for (const [id, spot] of Object.entries(this.spots)) {
+    this.background.position.set(canvasWidth / 2, -canvasHeight / 2, -100);
+    this.background.scale.set(canvasWidth, canvasHeight, 1);
+    // Keep the room in the gameplay scene area. Clamp its edge pixels behind the HUD and board.
+    for (const map of this.backgroundTextures) {
+      map.repeat.set(canvasWidth / w, canvasHeight / h);
+      map.offset.set(-x / w, (y + h - canvasHeight) / h);
+    }
+
+    for (const [id, { root, image }] of Object.entries(this.spots)) {
       const d = SPOTS[id];
-      spot.position.set(x + d.u * w, -(y + d.v * h), 0);
-      spot.scale.set(d.w * unit, d.h * h, 40);
+      root.position.set(x + d.u * w, -(y + d.v * h), 2);
+      image.scale.set(d.w * w, d.h * h, 1);
     }
-    for (const [id, g] of Object.entries(this.chars)) {
-      const p = this.charPos[id];
-      const ch = h * 0.42 * g.userData.def.height;
-      g.userData.base = { x: x + p.u * w, y: -(y + p.v * h) };
-      g.userData.body.scale.set(ch * 0.32, ch * 0.5, ch * 0.32);
-      g.userData.body.position.set(0, ch * 0.42, 0);
-      g.userData.head.scale.setScalar(ch * 0.3);
-      g.userData.head.position.set(0, ch * 0.95, 0);
+    for (const [id, c] of Object.entries(this.chars)) {
+      const p = CHAR_POS[id];
+      c.x = x + p.u * w;
+      c.y = -(y + p.v * h);
+      c.height = h * 0.42 * CONFIG.characters[id].height;
     }
-    this.markerSize = unit * 0.12;
+    this.sizeMom();
+    this.markerSize = h * 0.13;
   }
 
-  // screen position (css px, y down) above a character's head - for speech bubbles
+  sizeMom() {
+    const { height } = this.chars.mom;
+    const aspect = this.warm ? 522 / 630 : 314 / 470;
+    this.mom.scale.set(height * aspect, height, 1);
+  }
+
   charTop(id) {
-    const g = this.chars[id];
-    const ch = this.rect.h * 0.42 * g.userData.def.height;
-    return { x: g.userData.base.x, y: -(g.userData.base.y + ch * 1.15) };
-  }
-
-  spotCenter(id) {
-    const s = this.spots[id];
-    return { x: s.position.x, y: -s.position.y };
+    const c = this.chars[id];
+    return { x: c.x, y: -(c.y + c.height * 1.03) };
   }
 
   setMarker(spotId) { this.markerSpot = spotId; }
 
   restore(spotId, doneCount, total) {
-    const s = this.spots[spotId];
-    s.userData.broken.visible = false;
-    s.userData.fixed.visible = true;
-    s.userData.restored = true;
-    s.userData.pop = 1;
+    const spot = this.spots[spotId];
+    spot.root.visible = true;
+    spot.pop = spotId === 'fireplace' ? 0 : 1;
     this.targetProgress = doneCount / total;
   }
 
-  jump(id) { this.chars[id].userData.jump = 1; }
+  finish() {
+    this.warm = true;
+    this.background.material.map = this.backgroundTextures[1];
+    this.mom.material.map = this.momTextures[1];
+    this.sizeMom();
+    // The warm scene already contains the completed repairs.
+    for (const { root } of Object.values(this.spots)) root.visible = false;
+  }
+
+  jump(id) { this.chars[id].jump = 1; }
 
   update(dt) {
     this.time += dt;
     const t = this.time;
-    if (this.targetProgress !== undefined) {
-      this.progress += (this.targetProgress - this.progress) * Math.min(1, dt * 3);
-    }
-    const k = this.progress;
-    this.wallMat.color.copy(COLD).lerp(WARM, k);
-    this.floorMat.color.copy(FLOOR_COLD).lerp(FLOOR_WARM, k);
+    this.progress += (this.targetProgress - this.progress) * Math.min(1, dt * 3);
+    const cold = this.warm ? 0 : 1 - this.progress;
 
-    for (const s of Object.values(this.spots)) {
-      const u = s.userData;
-      if (u.pop > 0) {
-        u.pop = Math.max(0, u.pop - dt * 2.5);
-        const sc = 1 + Math.sin(u.pop * Math.PI) * 0.25;
-        u.fixed.scale.setScalar(sc);
-      }
-      for (const m of u.fixed.children) {
-        if (m.userData.tag === 'fire') m.scale.y = 0.3 + Math.sin(t * 12) * 0.05;
-      }
+    for (const spot of Object.values(this.spots)) {
+      if (!spot.root.visible || spot.pop === 0) continue;
+      spot.pop = Math.max(0, spot.pop - dt * 2.5);
+      const scale = 1 + Math.sin(spot.pop * Math.PI) * 0.25;
+      spot.root.scale.set(scale, scale, 1);
     }
 
     const { x, y, w, h } = this.rect;
-    const cold = 1 - k;
-    for (const [, g] of Object.entries(this.chars)) {
-      const u = g.userData;
-      if (!u.base) continue;
-      u.jump = Math.max(0, u.jump - dt * 2);
-      const jy = Math.sin(u.jump * Math.PI) * h * 0.08;
-      const shiver = Math.sin(t * 40) * 1.2 * cold;
-      g.position.set(u.base.x + shiver, u.base.y + jy, 20);
+    for (const c of Object.values(this.chars)) c.jump = Math.max(0, c.jump - dt * 2);
+    const mom = this.chars.mom;
+    const jump = Math.sin(mom.jump * Math.PI) * h * 0.08;
+    const shiver = Math.sin(t * 40) * 1.2 * cold;
+    this.mom.position.set(mom.x + shiver, mom.y + mom.height / 2 + jump, 20);
+
+    this.marker.visible = !!this.markerSpot;
+    if (this.markerSpot) {
+      const d = SPOTS[this.markerSpot];
+      const { root } = this.spots[this.markerSpot];
+      const ms = this.markerSize * (1 + Math.sin(t * 5) * 0.12);
+      const top = Math.min(-y - ms / 2, root.position.y + d.h * h / 2 + ms * 0.6);
+      this.marker.position.set(root.position.x, top, 60);
+      this.marker.scale.setScalar(ms);
     }
 
-    if (this.markerSpot) {
-      const s = this.spots[this.markerSpot];
-      this.marker.visible = true;
-      const ms = this.markerSize * (1 + Math.sin(t * 5) * 0.12);
-      this.marker.position.set(s.position.x, s.position.y + s.scale.y * 0.5 + ms * 0.6, 60);
-      this.marker.scale.set(ms, ms, ms);
-    } else this.marker.visible = false;
-
     this.snowMat.opacity = 0.85 * cold;
-    for (const m of this.snow) {
-      const d = m.userData;
-      d.v += dt * 0.12 * d.s;
-      d.u += Math.sin(t + d.s * 10) * dt * 0.02;
-      if (d.v > 1) { d.v = 0; d.u = Math.random(); }
-      m.position.set(x + (d.u % 1) * w, -(y + d.v * h), 80);
-      m.scale.setScalar(3 * d.s + 1);
-      m.visible = cold > 0.02;
+    for (const d of this.snow) {
+      d.v = (d.v + dt * 0.12 * d.s) % 1;
+      d.u = (d.u + Math.sin(t + d.s * 10) * dt * 0.02 + 1) % 1;
+      d.flake.position.set(x + d.u * w, -(y + d.v * h), 80);
+      d.flake.scale.setScalar(d.s * 3);
     }
   }
 }
