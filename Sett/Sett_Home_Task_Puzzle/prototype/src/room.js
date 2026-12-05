@@ -2,6 +2,7 @@ import {
   Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TextureLoader,
 } from 'three';
 import { CONFIG } from './config.js';
+import { roundedPanelGeometry, writePanelMask, clipToPanel, ROOM_MASK } from './panel.js';
 import sceneLayout from './Assets/sceneLayout.json';
 import coldScene from './Assets/Cold_Scene.png?url';
 import warmScene from './Assets/Warm_Scene.png?url';
@@ -173,6 +174,8 @@ export class Room {
 
     this.backgroundTextures = [coldScene, warmScene].map(loadTexture);
     this.background = new Mesh(plane, new MeshBasicMaterial({ map: this.backgroundTextures[0] }));
+    this.background.renderOrder = -2;
+    writePanelMask(this.background.material, ROOM_MASK);
     this.momTextures = [coldMom, warmMom].map(loadTexture);
     this.reveal = makeWarmReveal(this.backgroundTextures[1], this.momTextures[1]);
     this.reveal.visible = false;
@@ -264,6 +267,9 @@ export class Room {
         return { mesh, delay: source.delay + i * 0.065, offset: (i % 3 - 1) * 0.018 };
       }),
     }));
+    this.group.traverse((object) => {
+      if (object.isMesh && object !== this.background) clipToPanel(object.material, ROOM_MASK);
+    });
   }
 
   layout(rect) {
@@ -275,6 +281,10 @@ export class Room {
 
     this.background.position.set(x + w / 2, -(y + h / 2), -100);
     this.background.scale.set(w, h, 1);
+    if (this.background.geometry !== plane) this.background.geometry.dispose();
+    const geometry = roundedPanelGeometry(w, h);
+    this.background.geometry = geometry;
+    this.reveal.geometry = geometry;
     this.reveal.position.set(this.background.position.x, this.background.position.y, 90);
     this.reveal.scale.copy(this.background.scale);
 

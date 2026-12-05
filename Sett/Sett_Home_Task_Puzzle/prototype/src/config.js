@@ -120,7 +120,7 @@ export const CONFIG = {
     mergeAnim: 0.22,       // s pop on merge
     spawnAnim: 0.25,       // s generator drop flight
     deliverAnim: 0.45,     // s item flight to order
-    winDelay: 2.8,         // s from home restored to the end card
+    winDelay: 3.8,         // s from home restored to the end card
     maxSession: 90,        // s safety: end card appears anyway (0 = off)
     outOfEnergyEndCard: 1.5, // s after energy hits 0 and no merge/serve is possible
   },

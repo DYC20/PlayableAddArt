@@ -14,10 +14,11 @@ import {
 import { CONFIG } from './config.js';
 import { Room } from './room.js';
 import { UI } from './ui.js';
+import { roundedPanelGeometry, writePanelMask, clipToPanel, BOARD_MASK } from './panel.js';
 
 // ---------------------------------------------------------------- setup
 const app = document.getElementById('app');
-const renderer = new WebGLRenderer({ antialias: true });
+const renderer = new WebGLRenderer({ antialias: true, stencil: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setClearColor(0x222831);
 app.appendChild(renderer.domElement);
@@ -82,6 +83,9 @@ const S = {
 for (let c = 0; c < cols; c++) S.grid.push(new Array(rows).fill(null));
 
 const boardGroup = new Group();
+const boardBacking = new Mesh(undefined, new MeshBasicMaterial({ color: 0x937854 }));
+boardBacking.renderOrder = -1;
+writePanelMask(boardBacking.material, BOARD_MASK);
 scene.add(boardGroup);
 const itemsGroup = new Group();
 scene.add(itemsGroup);
@@ -499,12 +503,16 @@ function layout() {
   // board planes
   boardGroup.clear();
   const pad = cell * 0.12;
-  const bg = new Mesh(planeGeo, new MeshBasicMaterial({ color: 0x937854 }));
-  bg.position.set(L.bx + (cell * cols) / 2, -(L.by + (cell * rows) / 2), -20);
-  bg.scale.set(cell * cols + pad * 2, cell * rows + pad * 2, 1);
-  boardGroup.add(bg);
+  const boardWidth = cell * cols + pad * 2;
+  const boardHeight = cell * rows + pad * 2;
+  boardBacking.geometry.dispose();
+  boardBacking.geometry = roundedPanelGeometry(boardWidth, boardHeight);
+  boardBacking.position.set(L.bx + (cell * cols) / 2, -(L.by + (cell * rows) / 2), -20);
+  boardBacking.scale.set(boardWidth, boardHeight, 1);
+  boardGroup.add(boardBacking);
   for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
     const m = makeImageMesh((c + r) % 2 ? lightTile : darkTile);
+    clipToPanel(m.material, BOARD_MASK);
     const p = cellCenter(c, r);
     m.position.set(p.x, -p.y, -10);
     m.scale.set(cell / 2, (cell + 5) / 2, 1);

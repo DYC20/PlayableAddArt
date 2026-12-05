@@ -137,6 +137,13 @@ export class UI {
       ? 'You warmed up the house. Restore the whole town!'
       : 'Keep merging and restore the house in the full game.';
     this.end.style.display = 'flex';
+    for (const element of [this.endTitle, this.endText, this.cta]) {
+      element.animate([
+        { transform: 'scale(0.5)' },
+        { transform: 'scale(1.2)', offset: 0.5 },
+        { transform: 'scale(1)' },
+      ], { duration: 400, easing: 'ease-in-out' });
+    }
   }
 
   update(t) {
