@@ -2,9 +2,13 @@
 // Loop: tap generators -> drag equal items together to merge -> serve character orders
 // -> each order restores one spot of the room -> room restored -> end card + CTA.
 import './style.css';
+import orderBackground from './Assets/OrderBG.png?url';
+import readyStar from './Assets/star_05.png?url';
+import lightTile from './Assets/Tile_Light.png?url';
+import darkTile from './Assets/Tile_Dark.png?url';
 import {
   WebGLRenderer, Scene, OrthographicCamera, Mesh, Group, BoxGeometry, CylinderGeometry, SphereGeometry,
-  PlaneGeometry, ConeGeometry, MeshLambertMaterial, MeshBasicMaterial, AmbientLight, DirectionalLight,
+  PlaneGeometry, MeshLambertMaterial, MeshBasicMaterial, AmbientLight, DirectionalLight,
   TextureLoader, SRGBColorSpace,
 } from 'three';
 import { CONFIG } from './config.js';
@@ -35,10 +39,12 @@ const GEO = {
   sphere: new SphereGeometry(0.95, 20, 14),
 };
 const planeGeo = new PlaneGeometry(1, 1);
-const itemImageGeo = new PlaneGeometry(2, 2);
+const imageGeo = new PlaneGeometry(2, 2);
 const textureLoader = new TextureLoader();
-const itemImageMaterials = new Map();
-const coneGeo = new ConeGeometry(0.8, 1.4, 4);
+const orderTexture = textureLoader.load(orderBackground);
+orderTexture.colorSpace = SRGBColorSpace;
+const orderMaterial = new MeshBasicMaterial({ map: orderTexture, transparent: true });
+const imageMaterials = new Map();
 const matCache = new Map();
 const lam = (c) => {
   if (!matCache.has(c)) matCache.set(c, new MeshLambertMaterial({ color: c }));
@@ -62,6 +68,7 @@ const S = {
   done: 0,
   ended: false,
   won: false,
+  winEndAt: null,
   time: 0,
   lastInput: 0,
   hadInput: false,
@@ -84,17 +91,19 @@ scene.add(ordersGroup);
 let L = null; // layout
 
 // ---------------------------------------------------------------- items
+function makeImageMesh(imageUrl) {
+  if (!imageMaterials.has(imageUrl)) {
+    const texture = textureLoader.load(imageUrl);
+    texture.colorSpace = SRGBColorSpace;
+    imageMaterials.set(imageUrl, new MeshBasicMaterial({ map: texture, transparent: true }));
+  }
+  return new Mesh(imageGeo, imageMaterials.get(imageUrl));
+}
+
 function makeItemMesh(chain, tier) {
   const def = CONFIG.chains[chain];
   const { color, imageUrl } = def.tiers[tier - 1];
-  if (imageUrl) {
-    if (!itemImageMaterials.has(imageUrl)) {
-      const texture = textureLoader.load(imageUrl);
-      texture.colorSpace = SRGBColorSpace;
-      itemImageMaterials.set(imageUrl, new MeshBasicMaterial({ map: texture, transparent: true }));
-    }
-    return new Mesh(itemImageGeo, itemImageMaterials.get(imageUrl));
-  }
+  if (imageUrl) return makeImageMesh(imageUrl);
   const mesh = new Mesh(GEO[def.shape], lam(color));
   if (def.shape === 'box') mesh.rotation.set(0.5, 0.6, 0);
   if (def.shape === 'cylinder') mesh.rotation.set(0.55, 0, 0);
@@ -141,8 +150,7 @@ const allItems = () => {
 
 // ---------------------------------------------------------------- generators
 const gens = CONFIG.generators.map((def) => {
-  const mesh = new Mesh(coneGeo, lam(def.color));
-  mesh.rotation.set(0.35, Math.PI / 4, 0);
+  const mesh = makeImageMesh(def.imageUrl);
   itemsGroup.add(mesh);
   const g = { gen: true, def, mesh, shake: 0 };
   S.grid[def.col][def.row] = g;
@@ -244,23 +252,27 @@ function rebuildOrderCards() {
   const n = Math.max(1, CONFIG.visibleOrders);
   const R = L.orders;
   const gap = 8;
-  const cw = Math.min(190, (R.w - gap * (n + 1)) / n);
-  const ch = R.h - gap * 2;
-  const total = n * cw + (n - 1) * gap;
+  const cw = Math.min(200, (R.w - gap * (n + 1)) / n);
+  const ch = Math.min(200, R.h - gap * 2);
+  const count = S.active.length;
+  const total = count * cw + (count - 1) * gap;
   S.active.forEach((o, i) => {
     const x = R.x + (R.w - total) / 2 + i * (cw + gap);
-    const y = R.y + gap;
+    const y = R.y + gap - 10;
     o.rect = { x, y, w: cw, h: ch };
-    const bg = new Mesh(planeGeo, new MeshBasicMaterial({ color: 0xfff7e8 }));
+    const bg = new Mesh(planeGeo, orderMaterial);
     setMeshAt(bg, x + cw / 2, y + ch / 2, 0, 1);
     bg.scale.set(cw, ch, 1);
-    const stripe = new Mesh(planeGeo, new MeshBasicMaterial({ color: CONFIG.characters[o.def.who].color }));
-    stripe.position.set(x + 3, -(y + ch / 2), 1);
-    stripe.scale.set(6, ch, 1);
     const icon = makeItemMesh(o.def.chain, o.def.tier);
-    setMeshAt(icon, x + ch * 0.45, y + ch / 2, 30, Math.min(ch * 0.26, L.cell * 0.4));
-    ordersGroup.add(bg, stripe, icon);
-    o.bg = bg;
+    setMeshAt(icon, x + ch * 0.50, y + ch / 2 + 10 , 30, Math.min(ch * 0.26, L.cell * 0.4));
+    const star = makeImageMesh(readyStar);
+    star.position.copy(icon.position);
+    star.position.z = 5;
+    o.starSize = icon.scale.x * 1.9;
+    star.scale.setScalar(o.starSize);
+    star.visible = !!o.ready;
+    ordersGroup.add(bg, star, icon);
+    o.star = star;
   });
   ui.setOrders(S.active);
 }
@@ -372,14 +384,14 @@ function updateHint() {
 function win() {
   S.won = true;
   room.setMarker(null);
+  room.queueWarmReveal();
   ui.banner('Home restored!');
-  setTimeout(() => endCard(true), CONFIG.timing.winDelay * 1000);
+  S.winEndAt = S.time + CONFIG.timing.winDelay;
 }
 function endCard(won) {
   if (S.ended) return;
   S.ended = true;
   ui.hand(null);
-  if (won) room.finish();
   ui.showEnd(won);
 }
 function checkStuck(dt) {
@@ -470,44 +482,37 @@ function layout() {
     const lw = W * 0.46;
     const sh = (H - hud) * 0.7;
     sceneR = { x: 0, y: hud, w: lw, h: sh };
-    ordersR = { x: 0, y: hud + sh, w: lw, h: H - hud - sh };
+    ordersR = { x: 0, y: hud + sh, w: W, h: H - hud - sh };
     area = { x: lw, y: hud, w: W - lw, h: H - hud - 6 };
   }
+  const roomWidth = Math.min(sceneR.w, sceneR.h * 16 / 9);
+  ordersR.x = sceneR.x + (sceneR.w - roomWidth) / 2;
+  ordersR.w = roomWidth;
   const cell = Math.floor(Math.min((area.w * 0.96) / cols, (area.h * 0.97) / rows));
   L = {
     W, H, cell, orders: ordersR, scene: sceneR,
     bx: area.x + (area.w - cell * cols) / 2,
     by: area.y + (area.h - cell * rows) / 2,
   };
-  room.layout(sceneR, W, H);
+  room.layout(sceneR);
 
   // board planes
   boardGroup.clear();
   const pad = cell * 0.12;
-  const bg = new Mesh(planeGeo, new MeshBasicMaterial({ color: 0x8fb3c9 }));
+  const bg = new Mesh(planeGeo, new MeshBasicMaterial({ color: 0x937854 }));
   bg.position.set(L.bx + (cell * cols) / 2, -(L.by + (cell * rows) / 2), -20);
   bg.scale.set(cell * cols + pad * 2, cell * rows + pad * 2, 1);
   boardGroup.add(bg);
-  const tA = new MeshBasicMaterial({ color: 0xe9f1f5 });
-  const tB = new MeshBasicMaterial({ color: 0xd6e5ee });
   for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
-    const m = new Mesh(planeGeo, (c + r) % 2 ? tA : tB);
+    const m = makeImageMesh((c + r) % 2 ? lightTile : darkTile);
     const p = cellCenter(c, r);
     m.position.set(p.x, -p.y, -10);
-    m.scale.set(cell * 0.96, cell * 0.96, 1);
+    m.scale.set(cell / 2, (cell + 5) / 2, 1);
     boardGroup.add(m);
-  }
-  // generator plates
-  for (const g of gens) {
-    const plate = new Mesh(planeGeo, new MeshBasicMaterial({ color: g.def.color, transparent: true, opacity: 0.35 }));
-    const p = cellCenter(g.def.col, g.def.row);
-    plate.position.set(p.x, -p.y, -5);
-    plate.scale.set(cell * 0.92, cell * 0.92, 1);
-    boardGroup.add(plate);
   }
   allItems().forEach(snapItem);
   rebuildOrderCards();
-  ui.layout(L);
+  ui.layout(room.rect);
   refresh();
 }
 window.addEventListener('resize', layout);
@@ -517,8 +522,9 @@ function refresh() {
   ui.setHud(S.coins, S.energy, CONFIG.energy.start, S.done, CONFIG.orders.length);
   for (const o of S.active) {
     const ready = !!findMatch(o.def);
+    if (ready && !o.ready) o.starReadyAt = S.time;
     o.ready = ready;
-    if (o.bg) o.bg.material.color.setHex(ready ? 0xd4f5d0 : 0xfff7e8);
+    if (o.star) o.star.visible = ready;
   }
   ui.setOrders(S.active);
   const first = S.active[0];
@@ -533,7 +539,19 @@ function frame(now) {
   last = now;
   S.time += dt;
   runTweens(dt);
+  const revealWasVisible = room.reveal.visible;
   room.update(dt);
+  if (!revealWasVisible && room.reveal.visible) ui.reverseBanner();
+  if (S.won && !S.ended && room.warm && S.time >= S.winEndAt) endCard(true);
+  for (const order of S.active) {
+    const star = order.star;
+    if (!star?.visible) continue;
+    const elapsed = S.time - order.starReadyAt;
+    const progress = Math.min(1, elapsed / 0.4);
+    const pop = 1 + Math.sin(progress * Math.PI) * 0.25;
+    star.scale.setScalar(order.starSize * pop);
+    star.rotation.z = elapsed * 0.3;
+  }
   for (const g of gens) {
     g.shake = Math.max(0, g.shake - dt * 3);
     const p = cellCenter(g.def.col, g.def.row);

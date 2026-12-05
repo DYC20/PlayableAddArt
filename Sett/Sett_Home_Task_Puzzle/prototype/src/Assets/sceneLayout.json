@@ -1,9 +1,17 @@
-﻿{
+{
   "reference": { "width": 1920, "height": 1080 },
   "sprites": {
     "Fire.png": { "x": 116, "y": 288, "width": 586, "height": 694 },
-    "Bed.png": { "x": 883, "y": 310, "width": 1037, "height": 704 },
-    "Wall.png": { "x": 453, "y": 18, "width": 469, "height": 594 },
-    "Window_Curtain.png": { "x": 46, "y": 34, "width": 1864, "height": 1046 }
+    "Indicator_Fire.png": { "x": 263, "y": 467, "width": 253, "height": 239},
+    "Bed.png": { "x": 963, "y": 310, "width": 956, "height": 640 },
+    "Indicator_Bed.png": { "x": 1097, "y": 440, "width": 782, "height": 382 },
+    "Wall.png": { "x": 466, "y": 21, "width": 413, "height": 404 },
+    "Indicator_Wall.png": { "x": 492, "y": 29, "width": 350, "height": 374 },
+    "HideWallLight.png": { "x": 451, "y": 18, "width": 468, "height": 594 },
+    "Window_Curtain.png": { "x": 1131, "y": 34, "width": 485, "height": 587 },
+    "Indicator_Window.png": { "x": 1138, "y": 28, "width": 476, "height": 544 },
+    "HideWindowLight.png": { "x": 46, "y": 311, "width": 1864, "height": 769 },
+    "Char_Cold.png": { "x": 747, "y": 352, "width": 314, "height": 470 },
+    "Char_Warm.png": { "x": 631, "y": 210, "width": 522, "height": 630 }
   }
 }

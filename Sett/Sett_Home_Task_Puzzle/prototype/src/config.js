@@ -16,6 +16,8 @@ import fabricUrl from './Assets/Fabric.png?url';
 import pillowUrl from './Assets/Pillow.png?url';
 import curtainUrl from './Assets/Curtain.png?url';
 import QuiltUrl from './Assets/Quilt.png?url';
+import toolboxUrl from './Assets/Toolbox.png?url';
+import basketUrl from './Assets/Basket.png?url';
 export const CONFIG = {
   // --- Store / CTA -------------------------------------------------------
 
@@ -67,8 +69,8 @@ export const CONFIG = {
   // Tap a generator: spends energy, drops a tier-1 item next to it.
   // `produces` = chain weights (picked by a seeded random).
   generators: [
-    { id: 'toolbox', name: 'Toolbox', col: 0, row: 6, color: 0x3d7ea6, produces: { wood: 1, brick: 1 } },
-    { id: 'basket', name: 'Sewing Basket', col: 6, row: 6, color: 0xb05fa0, produces: { cloth: 1 } },
+    { id: 'toolbox', imageUrl: toolboxUrl, name: 'Toolbox', col: 0, row: 6, color: 0x3d7ea6, produces: { wood: 1, brick: 1 } },
+    { id: 'basket', imageUrl: basketUrl, name: 'Sewing Basket', col: 6, row: 6, color: 0xb05fa0, produces: { cloth: 1 } },
   ],
   spawnTier: 1,
 
@@ -118,7 +120,7 @@ export const CONFIG = {
     mergeAnim: 0.22,       // s pop on merge
     spawnAnim: 0.25,       // s generator drop flight
     deliverAnim: 0.45,     // s item flight to order
-    winDelay: 1.6,         // s from last spot restored to end card
+    winDelay: 2.8,         // s from home restored to the end card
     maxSession: 90,        // s safety: end card appears anyway (0 = off)
     outOfEnergyEndCard: 1.5, // s after energy hits 0 and no merge/serve is possible
   },

@@ -1,5 +1,8 @@
 // Flat HTML UI on top of the canvas: HUD, order labels, speech bubble, hint hand, toast, end card.
 import { CONFIG } from './config.js';
+import coinIcon from './Assets/Coin_Icon.png?url';
+import energyIcon from './Assets/Energy_Icon.png?url';
+import houseIcon from './Assets/House_Icon.png?url';
 
 const el = (tag, cls, parent = document.body) => {
   const e = document.createElement(tag);
@@ -8,13 +11,21 @@ const el = (tag, cls, parent = document.body) => {
   return e;
 };
 
+function hudStat(parent, iconUrl, label) {
+  const pill = el('div', 'pill', parent);
+  const icon = el('img', 'stat-icon', pill);
+  icon.src = iconUrl;
+  icon.alt = label;
+  return el('span', '', pill);
+}
+
 export class UI {
   constructor() {
     this.hud = el('div', 'ui');
     this.hud.id = 'hud';
-    this.coins = el('div', 'pill', this.hud);
-    this.energy = el('div', 'pill', this.hud);
-    this.home = el('div', 'pill', this.hud);
+    this.coins = hudStat(this.hud, coinIcon, 'Coins');
+    this.energy = hudStat(this.hud, energyIcon, 'Energy');
+    this.home = hudStat(this.hud, houseIcon, 'Home');
     this.playTop = el('div', '', this.hud);
     this.playTop.id = 'playTop';
     this.playTop.textContent = 'PLAY NOW';
@@ -48,12 +59,15 @@ export class UI {
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   }
 
-  layout(L) { this.L = L; }
+  layout({ x, y, w, h }) {
+    this.bannerEl.style.left = (x + w / 2) + 'px';
+    this.bannerEl.style.top = (y + h / 2) + 'px';
+  }
 
   setHud(coins, energy, maxE, done, total) {
-    this.coins.textContent = `Coins ${coins}`;
-    this.energy.textContent = `Energy ${energy}/${maxE}`;
-    this.home.textContent = `Home ${done}/${total}`;
+    this.coins.textContent = String(coins);
+    this.energy.textContent = `${energy}/${maxE}`;
+    this.home.textContent = `${done}/${total}`;
   }
 
   setOrders(active) {
@@ -65,11 +79,11 @@ export class UI {
       const ch = CONFIG.characters[o.def.who];
       const item = CONFIG.chains[o.def.chain].tiers[o.def.tier - 1];
       lab.style.display = 'block';
-      lab.style.left = `${R.x + R.h * 0.9}px`;
-      lab.style.top = `${R.y + 6}px`;
+      lab.style.left = `${R.x + R.h * 0.75}px`;
+      lab.style.top = `${R.y + 20}px`;
       lab.style.width = `${Math.max(40, R.w - R.h * 0.9 - 6)}px`;
-      lab.innerHTML = `<b>${ch.name}</b>${item.name} (T${o.def.tier})` +
-        (o.ready ? '<br><span class="serve">SERVE</span>' : '');
+      lab.innerHTML = `<b>${ch.name}` + // </b>${item.name} (T${o.def.tier})
+        (o.ready ? '<br><span class="serve">READY</span>' : '');
     });
   }
 
@@ -97,11 +111,25 @@ export class UI {
   }
 
   banner(text) {
+    this.bannerAnimation?.cancel();
     this.bannerEl.textContent = text;
     this.bannerEl.style.display = 'block';
+    this.bannerAnimation = this.bannerEl.animate([
+      { transform: 'translate(-50%, -50%) scale(0.5)', opacity: 0 },
+      { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: 0.5 },
+      { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+    ], { duration: 400, easing: 'ease-in-out', fill: 'both' });
+  }
+
+  reverseBanner() {
+    const animation = this.bannerAnimation;
+    if (!animation) return;
+    animation.onfinish = () => { this.bannerEl.style.display = 'none'; };
+    animation.reverse();
   }
 
   showEnd(won) {
+    this.bannerAnimation?.cancel();
     this.bannerEl.style.display = 'none';
     this.bubble.style.display = 'none';
     this.endTitle.textContent = won ? 'Home sweet home!' : 'So close!';
